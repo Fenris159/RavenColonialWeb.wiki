@@ -1,5 +1,3 @@
-# Code Review Guide
-
 This guide is for reviewing the PR against the main RavenColonialWeb repo. It is organized as an index so the reviewer can focus on the highest-risk changes first and separate behavior changes from file movement.
 
 ## 1. Start with the shape of the refactor
@@ -42,6 +40,7 @@ What changed:
 - Body primaries, strong sources, weak sources, same-body weak sources, and subordinate links are now explicitly modeled before economy calculation.
 - Link-source economies are pre-calculated when needed so colony sources expose `primaryEconomy`.
 - Economy calculation state is tracked as `pending`, `calculating`, or `done` to avoid noisy false warnings during cyclic dependency passes.
+- Economy-capable sites run through a bounded stabilization loop after all source primaries exist, which prevents the returned `buildSystemModel2` result from differing from a manual site recalculation.
 
 Review focus:
 
@@ -49,6 +48,7 @@ Review focus:
 - Confirm demolish/incomplete sites do not affect completed-only calculations.
 - Confirm link pools are assigned before economies are calculated.
 - Confirm pre-calculation avoids recursion loops and does not change final modeled values unexpectedly.
+- Confirm cross-body weak-link cases are present in the initial rendered model, not only after a manual recalc.
 
 ## 3. Review the per-site economy pipeline
 
@@ -76,6 +76,7 @@ What changed:
 - Strong and weak link application has more explicit handling for colony sources, fixed economies, agriculture sources, and hub/sub-link cases.
 - Neutron-star tourism buff is fixed so it checks neutron-star bodies, not black holes.
 - Agriculture weak-link audit text now says `uncapped` instead of producing `Infinity%`.
+- Hightech relay weak links use a stable hightech-anchor pre-scan instead of depending on source name order; medical hightech installations can contribute hightech weak support.
 
 Review focus:
 
@@ -83,6 +84,7 @@ Review focus:
 - Confirm body-type intrinsics and buffs still apply in the documented order.
 - Confirm fixed specialized ports only inherit intended economies.
 - Confirm strong-link and weak-link logic does not double-count the same source.
+- Confirm hightech weak-link behavior on mixed relay/medical/source systems, especially star-body outposts vs starports.
 
 ## 4. Review agriculture-specific behavior
 
