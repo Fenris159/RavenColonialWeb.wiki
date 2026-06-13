@@ -1,6 +1,6 @@
 # Code Review Guide
 
-This guide is for reviewing the current RavenColonialWeb economy/SystemView changes. It is organized by risk area so reviewers can separate model behavior from UI-only diagnostics and local-only test tooling.
+This guide is for reviewing the current RavenColonialWeb economy/SystemView changes. It is organized by risk area so reviewers can separate model behavior from UI-only diagnostics.
 
 ## 1. Start With The Model Boundaries
 
@@ -17,7 +17,6 @@ Review focus:
 - `buildSystemModel2` remains the source of truth for calculated system output.
 - React views should render model output, not duplicate economy or tier-point rules.
 - `system.sites[0]` is still the only persisted system primary-port source. No new backend field should be required.
-- Local test files under `local/` are developer-only and are not deployed.
 
 ## 2. Review Primary Port And Body Primary Behavior
 
@@ -197,28 +196,7 @@ Review focus:
 - Confirm hover/title text is useful and not misleading.
 - Confirm cutoff rows and greyed-out rows still render legibly.
 
-## 10. Review Local Tests And Fixture Boundaries
-
-Recommended locations:
-
-- `src/economy/*.test.ts`
-- `local/economy/tests`
-- `local/economy/fixtures`
-
-Important behavior:
-
-- Tracked tests under `src/economy` are normal repo tests.
-- Tests under `local/economy/tests` are developer-only and ignored by git/deployment.
-- Local HIP 52675 tests compare grouping stability, tier-point parity with the deployed formula, and primary-port buff behavior.
-- Local Spansh inversion tests cover exact swaps, strong stale-data swaps, and non-inversion stale mismatches.
-
-Review focus:
-
-- Confirm production code needed by the live app is under `src`, not `local`.
-- Confirm local-only fixtures are not required for deployment.
-- Confirm new model changes have either tracked tests or local regression coverage appropriate to the risk.
-
-## 11. Suggested Review Order
+## 10. Suggested Review Order
 
 1. Review `system-model2.ts` primary-port, tier-point, system-effect, and link-graph changes.
 2. Review `BuildOrder.tsx` grouping, mode mirroring, icon rendering, and saved-order preservation.
@@ -227,7 +205,7 @@ Review focus:
 5. Review economy rule modules only after the ordering/model invariants are clear.
 6. Review tests and docs last.
 
-## 12. Suggested Test Plan
+## 11. Suggested Test Plan
 
 Tracked repo checks:
 
@@ -237,20 +215,12 @@ npm run build
 git diff --check
 ```
 
-Local developer checks:
-
-```powershell
-npx jest --config local/jest.config.js --testPathPattern="hip52675-(tierpoints-live-compare|grouping-experiment)|primary-port-buff-nerf" --runInBand
-npx jest --config local/jest.config.js --testPathPattern=spansh-inversion-detect --runInBand
-```
-
 Expected notes:
 
 - `npm run build` may print the existing CRA/Node `fs.F_OK` deprecation warning.
 - On Windows, `git diff --check` may print LF-to-CRLF notices for touched files while still exiting successfully.
-- Full local Jest may include older local-only experiments; prefer focused local patterns unless intentionally auditing all local tests.
 
-## 13. High-Value Manual Smoke Checks
+## 12. High-Value Manual Smoke Checks
 
 - Open `HIP 52675` and confirm tier points match the live reference: `Tier 2 = 0`, `Tier 3 = +12`.
 - Open Order for Calculations in completed-only mode and confirm only completed sites are above the cut line.
