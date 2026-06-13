@@ -57,6 +57,7 @@ Important behavior:
 - `Completed sites only` puts only completed sites above the cut line.
 - `Use all Sites` puts non-planned sites first, then planned sites, while keeping grouping inside each section.
 - Build/in-progress sites do not appear above the cut line in completed-only mode, but they appear before planned sites in the table.
+- `Auto re-order markets` applies current Spansh inversion hints only. It swaps each recommended same-body market inversion pair once and does not run the old broad site sorter.
 
 Review focus:
 
@@ -64,6 +65,7 @@ Review focus:
 - Confirm clicking the panel `Completed sites only` and `Use all Sites` buttons updates the same `useIncomplete` state as the main toolbar toggle.
 - Confirm pressing `Okay` rebuilds using the mode selected inside the panel.
 - Confirm planned sites are not interleaved above completed/building sites when all sites are included.
+- Confirm `Auto re-order markets` is disabled when no inversion hints exist, and that pressing it preserves the cut line while swapping only the hinted pairs.
 
 ## 4. Review Tier Point Tax Calculation
 
@@ -143,6 +145,16 @@ Recommended files:
 - `src/economy/economy-ag-heuristics.ts`
 - `src/economy/economy-facility-registry.ts`
 - `src/economy/economy-facilities.ts`
+- `src/economy/economy-documented.ts`
+- `src/economy/economy-model2.ts`
+
+Important behavior:
+
+- Fixed non-agriculture specialized ports do not run the full colony `applyBodyType` path.
+- Fixed non-agriculture specialized ports can receive a post-link BIO agriculture buff only after agriculture exists from links.
+- That same post-link fixed-port BIO rule adds the observed `+0.4` terraforming marker when terraforming is otherwise absent.
+- Agriculture strong-link TIDAL penalties include explicit non-BIO `tidal` body features as well as bodies tidal to a star.
+- Tidal orbital cluster colony ports use a narrower agriculture weak-link budget: `0.65`, or `0.55` when same-body agriculture strong links are present.
 
 Review focus:
 
@@ -150,6 +162,8 @@ Review focus:
 - Confirm terraformable agriculture is controlled by `enableTerraformableAgricultureBonus`.
 - Confirm hub/installation registry classifications match intended link-only, fixed-intrinsic, and special-case behavior.
 - Confirm facility rows do not accidentally create market economies when they should only act as link sources.
+- Confirm fixed-port post-link BIO logic does not give agriculture/terraforming to fixed ports that never received agriculture from links.
+- Confirm BIO + tidal bodies that previously matched are not penalized by the explicit tidal strong-link rule.
 
 ## 8. Review Spansh Compare And Inversion Hints
 
@@ -169,6 +183,7 @@ Important behavior:
 - Exact swapped economy matches get highest confidence.
 - Strong stale-data hints require a large swapped-match improvement and can use market-link-primary economy-count evidence.
 - The Order panel shows up/down hint icons after existing row icons, with hover reasons.
+- The `Auto re-order markets` action consumes the same derived inversion hints and swaps each unique recommended pair once.
 
 Review focus:
 
@@ -176,6 +191,7 @@ Review focus:
 - Confirm excluded or informational Spansh rows do not create hard inversion warnings.
 - Confirm hover text names the swap partner and explains exact or strong confidence.
 - Confirm no backend field stores inversion state.
+- Confirm automatic market reordering is still UI/order state only and does not persist inversion metadata.
 
 ## 9. Review UI Icons And Row Signals
 
@@ -199,10 +215,10 @@ Review focus:
 ## 10. Suggested Review Order
 
 1. Review `system-model2.ts` primary-port, tier-point, system-effect, and link-graph changes.
-2. Review `BuildOrder.tsx` grouping, mode mirroring, icon rendering, and saved-order preservation.
+2. Review `BuildOrder.tsx` grouping, mode mirroring, market-inversion auto reorder, icon rendering, and saved-order preservation.
 3. Review Spansh inversion detection as UI-only derived state.
 4. Review SystemView and commander setting changes for buff/nerf behavior.
-5. Review economy rule modules only after the ordering/model invariants are clear.
+5. Review economy rule modules only after the ordering/model invariants are clear, especially the fixed-port BIO and tidal agriculture weak-link exceptions.
 6. Review tests and docs last.
 
 ## 11. Suggested Test Plan
@@ -228,5 +244,7 @@ Expected notes:
 - Reorder same-body market-link candidates, save, reload, and confirm the inferred primary market link follows the saved order.
 - Run whole-system Spansh compare and confirm possible inversion arrows show only as derived hints.
 - Hover an inversion arrow and confirm the reason names the partner and confidence.
+- When inversion arrows are visible, press `Auto re-order markets` and confirm only those recommended market pairs swap.
+- After correcting HIP 52675 market inversions, confirm agriculture estimates match for Barron Town, Christy Beacon, and Si-myung Legacy.
 - Confirm System Stats no longer shows the old experimental buff/nerf checkbox.
 - In commander settings, confirm the buff/nerf checkbox reads as a developer/testing override.
