@@ -1,244 +1,262 @@
-This guide is for reviewing the PR against the main RavenColonialWeb repo. It is organized as an index so the reviewer can focus on the highest-risk changes first and separate behavior changes from file movement.
+# Code Review Guide
 
-## 1. Start with the shape of the refactor
+This guide is for reviewing the current RavenColonialWeb economy/SystemView changes. It is organized by risk area so reviewers can separate model behavior from UI-only diagnostics and local-only test tooling.
+
+## 1. Start With The Model Boundaries
 
 Recommended files:
 
-- `src/economy/README.md`
-- `src/economy/index.ts`
 - `src/economy/system-model2.ts`
 - `src/economy/economy-model2.ts`
-- deleted `src/economy-model2.ts`
-- moved `src/system-model2.ts` -> `src/economy/system-model2.ts`
+- `src/economy/economy-core.ts`
+- `src/economy/economy-documented.ts`
+- `src/economy/README.md`
 
-What to check:
+Review focus:
 
-- Economy and system-model logic now lives under `src/economy/`.
-- The rest of the app should depend on the economy module, not duplicate economy rules in React views.
-- `src/economy/index.ts` is the public barrel for economy exports that views need.
-- The move should be mostly organizational, but `system-model2.ts` also contains behavior changes for link graph handling and economy pre-calculation.
+- `buildSystemModel2` remains the source of truth for calculated system output.
+- React views should render model output, not duplicate economy or tier-point rules.
+- `system.sites[0]` is still the only persisted system primary-port source. No new backend field should be required.
+- Local test files under `local/` are developer-only and are not deployed.
 
-## 2. Review the system build and link graph first
+## 2. Review Primary Port And Body Primary Behavior
+
+Recommended files:
+
+- `src/economy/system-model2.ts`
+- `src/views/SystemView2/BuildOrder.tsx`
+- `src/views/SystemView2/SystemView2.tsx`
+
+Important behavior:
+
+- System primary port is inferred from `system.sites[0]`.
+- `buildSystemModel2` copies that into `sysMap.primaryPortId` for runtime use.
+- Saving the Order panel persists the reordered IDs back to `system.sites`.
+- Moving a different site into row 1 and saving should make that site the system primary after reload.
+- Body market-link primaries are inferred by the model from body site order, eligible type, tier, and calculation inclusion.
+
+Review focus:
+
+- Confirm no new `primaryPortId` schema value is saved to the backend.
+- Confirm `sites[0]` survives load, reorder, save, and reload as the primary-port source.
+- Confirm same-body custom ordering is preserved within computed primary-rank groups.
+- Confirm market ID is not used as the within-body ordering fallback in the Order panel.
+
+## 3. Review Order For Calculations Grouping
+
+Recommended files:
+
+- `src/views/SystemView2/BuildOrder.tsx`
+- `src/views/SystemView2/SystemView2.tsx`
+- `src/economy/system-model2.ts`
+
+Important behavior:
+
+- The Order panel groups rows by body for accessibility.
+- The system primary port remains first when it is present in the relevant section.
+- Sites below the cut line remain below the cut line.
+- `Completed sites only` puts only completed sites above the cut line.
+- `Use all Sites` puts non-planned sites first, then planned sites, while keeping grouping inside each section.
+- Build/in-progress sites do not appear above the cut line in completed-only mode, but they appear before planned sites in the table.
+
+Review focus:
+
+- Confirm initial panel load mirrors the current main SystemView completed/all-sites toggle.
+- Confirm clicking the panel `Completed sites only` and `Use all Sites` buttons updates the same `useIncomplete` state as the main toolbar toggle.
+- Confirm pressing `Okay` rebuilds using the mode selected inside the panel.
+- Confirm planned sites are not interleaved above completed/building sites when all sites are included.
+
+## 4. Review Tier Point Tax Calculation
 
 Recommended file:
 
 - `src/economy/system-model2.ts`
 
-Important areas:
+Important behavior:
 
-- `buildSystemModel2`
-- body primary assignment
-- subordinate link assignment
-- `calcBodyLinks`
-- `calcSiteLinks`
-- `shareColonyLinkPoolFromPrimary`
-- `calcSiteEconomies`
-- `ensureSiteEconomiesCalculated`
-
-What changed:
-
-- Body primaries, strong sources, weak sources, same-body weak sources, and subordinate links are now explicitly modeled before economy calculation.
-- Link-source economies are pre-calculated when needed so colony sources expose `primaryEconomy`.
-- Economy calculation state is tracked as `pending`, `calculating`, or `done` to avoid noisy false warnings during cyclic dependency passes.
-- Economy-capable sites run through a bounded stabilization loop after all source primaries exist, which prevents the returned `buildSystemModel2` result from differing from a manual site recalculation.
+- Tier-point totals now use a canonical tax order so UI row grouping does not change math.
+- Taxed starports are ordered by site tier descending, then body order, orbital before surface, market ID, then name/id fallback.
+- The actual tax percentage still uses `site.type.tier`, matching the deployed live behavior.
+- HIP 52675 should match the live deployed reference of `Tier 2 = 0`, `Tier 3 = +12`.
 
 Review focus:
 
-- Confirm `calcIds` is respected for complete-only vs include-incomplete planning mode.
-- Confirm demolish/incomplete sites do not affect completed-only calculations.
-- Confirm link pools are assigned before economies are calculated.
-- Confirm pre-calculation avoids recursion loops and does not change final modeled values unexpectedly.
-- Confirm cross-body weak-link cases are present in the initial rendered model, not only after a manual recalc.
+- Confirm reordering rows for display does not change `tierPoints`.
+- Confirm `calcNeeds` is cleared and rebuilt every calculation pass.
+- Confirm completed-only vs all-sites still respects `calcIds` and build/plan status.
+- Confirm red insufficient-points warnings in the Order panel appear only for planned sites, not completed/building sites.
 
-## 3. Review the per-site economy pipeline
+## 5. Review System Development Buff/Nerf
 
 Recommended files:
 
-- `src/economy/economy-model2.ts`
-- `src/economy/economy-core.ts`
-- `src/economy/economy-documented.ts`
+- `src/economy/system-model2.ts`
+- `src/views/SystemView2/SystemStats.tsx`
+- `src/components/ModalCommander.tsx`
+- `src/views/ProjectView/ProjectView.tsx`
 
-Important areas:
+Important behavior:
 
-- `calculateColonyEconomies2`
-- `finishUp`
-- `adjust`
-- `applyBodyType`
-- `applyBuffs`
-- `applyStrongLinks2`
-- `applyWeakLinks`
-- `applyParentHubSubStrongLink`
-
-What changed:
-
-- Economy calculation is now split into smaller rule modules.
-- `adjust()` remains the central path for mutating economy values and writing audit entries.
-- Strong and weak link application has more explicit handling for colony sources, fixed economies, agriculture sources, and hub/sub-link cases.
-- Neutron-star tourism buff is fixed so it checks neutron-star bodies, not black holes.
-- Agriculture weak-link audit text now says `uncapped` instead of producing `Infinity%`.
-- Hightech relay weak links use a stable hightech-anchor pre-scan instead of depending on source name order; medical hightech installations can contribute hightech weak support.
+- The public System Stats checkbox and experimental wording were removed.
+- Buff/nerf is treated as normal system development model behavior.
+- The commander settings checkbox remains as a developer/testing override.
+- The UI label is `Apply system development buff/nerf model`.
+- The testing override should normally remain enabled.
+- The initial buff is tied to `sysMap.primaryPortId`, which is derived from `system.sites[0]`, not the first visible/included row.
 
 Review focus:
 
-- Confirm audit output still reflects every applied economy contribution.
-- Confirm body-type intrinsics and buffs still apply in the documented order.
-- Confirm fixed specialized ports only inherit intended economies.
-- Confirm strong-link and weak-link logic does not double-count the same source.
-- Confirm hightech weak-link behavior on mixed relay/medical/source systems, especially star-body outposts vs starports.
+- Confirm disabling the commander testing override is only useful for comparing the old pre-balance model.
+- Confirm `ProjectView` interprets `noBuffNerf` consistently.
+- Confirm the initial starport buff follows a saved primary-port reorder after reload.
+- Confirm no backend schema change was added for this behavior.
 
-## 4. Review agriculture-specific behavior
+## 6. Review Economy Link Graph And Per-Site Economy Pipeline
+
+Recommended files:
+
+- `src/economy/system-model2.ts`
+- `src/economy/economy-model2.ts`
+- `src/economy/economy-core.ts`
+- `src/economy/economy-documented.ts`
+- `src/economy/economy-link-sources.ts`
+- `src/economy/economy-weak-links.ts`
+
+Important behavior:
+
+- Body primaries, subordinate links, strong sources, weak sources, and same-body weak sources are modeled before economy calculation.
+- Economy-source sites are pre-calculated when needed so `primaryEconomy` is available.
+- Economy calculation state prevents cyclic pre-calculation noise.
+- The stabilization pass keeps initial render output aligned with manual recalculation.
+
+Review focus:
+
+- Confirm `calcIds` is respected for complete-only vs all-sites mode.
+- Confirm link pools are assigned before dependent economies are calculated.
+- Confirm strong/weak links do not double-count sources.
+- Confirm body primary changes caused by custom same-body order produce expected market-link primaries.
+
+## 7. Review Agriculture And Facility-Specific Rules
 
 Recommended files:
 
 - `src/economy/economy-ag-modifiers.ts`
 - `src/economy/economy-ag-heuristics.ts`
-- `src/economy/economy-documented.ts`
-
-Important areas:
-
-- agriculture body modifiers
-- settlement agriculture floor
-- fixed surface/orbital agriculture floors
-- weak-link agriculture budget rules
-- observed preset economy application
-
-What changed:
-
-- Agriculture rules are separated from generic economy logic.
-- BIO, TIDAL, ICY, ELW/WW, and terraformable agriculture modifiers are handled in dedicated helpers.
-- Heuristic rules are isolated from documented sheet rules so future tuning is easier to review.
-- SystemView has a what-if toggle for terraformable agriculture bonuses. It is off by default, persisted in local storage, and passes `enableTerraformableAgricultureBonus` into `buildSystemModel2`.
-
-Review focus:
-
-- Confirm agriculture-only exceptions are intentionally isolated.
-- Confirm heuristic rules are not leaking into non-agriculture economies.
-- Confirm weak-link caps and floors are visible in audit output.
-- Confirm the terraformable toggle only changes agriculture own-row buffs and strong-link contribution formulas, not unrelated economy rows.
-
-## 5. Review facility and installation behavior
-
-Recommended files:
-
 - `src/economy/economy-facility-registry.ts`
 - `src/economy/economy-facilities.ts`
-- `src/economy/economy-weak-links.ts`
-- `src/economy/economy-link-sources.ts`
-
-What changed:
-
-- Hubs and installations now use an explicit facility registry.
-- Facilities can be link-only, fixed-intrinsic, or use special Athena hightech behavior.
-- Weak-link eligibility for relay/security/facility cases is handled outside the main calculation pipeline.
 
 Review focus:
 
-- Confirm every facility build type has the intended registry classification.
-- Confirm link-only facilities do not create market economy rows.
-- Confirm relay/security weak-link filters only apply where intended.
-- Confirm hub child/grandchild strong-link behavior matches the in-game link graph.
+- Confirm agriculture-specific exceptions remain isolated.
+- Confirm terraformable agriculture is controlled by `enableTerraformableAgricultureBonus`.
+- Confirm hub/installation registry classifications match intended link-only, fixed-intrinsic, and special-case behavior.
+- Confirm facility rows do not accidentally create market economies when they should only act as link sources.
 
-## 6. Review Spansh comparison as UI-only
+## 8. Review Spansh Compare And Inversion Hints
 
 Recommended files:
 
 - `src/economy/compare/spansh-economy-resolve.ts`
 - `src/economy/compare/spansh-compare-reliability.ts`
-- `src/components/SpanshCompareCaveat.tsx`
+- `src/economy/compare/spansh-inversion-detect.ts`
+- `src/views/SystemView2/AuditTestWholeSystem.tsx`
+- `src/views/SystemView2/BuildOrder.tsx`
 - `src/views/SystemView2/EconomyTable2.tsx`
-- `src/views/SystemView2/SystemView2.tsx`
-- `src/api/edsm.ts`
 
-What changed:
+Important behavior:
 
-- Spansh/EDSM matching helpers were added for comparing modeled RC economies against external market rows.
-- Comparison reliability labels were added so the UI can show when a comparison is meaningful, limited, or excluded.
-- Spansh comparison is display-only and should not feed back into `buildSystemModel2` or economy values.
-- Forced Spansh refresh failures now clear loading state.
-
-Review focus:
-
-- Confirm compare helpers do not mutate modeled economy values.
-- Confirm construction placeholders and excluded rows are handled gracefully.
-- Confirm UI loading state cannot get stuck after a failed forced refresh.
-- Confirm caveat text appears only for comparison reliability, not as model output.
-
-## 7. Review app import rewiring
-
-Recommended areas:
-
-- `src/views/SystemView2/*`
-- `src/views/ProjectView/ProjectView.tsx`
-- `src/components/*`
-- `src/api/v2-system.ts`
-- `src/types2.ts`
-
-What changed:
-
-- Many files now import from `src/economy`, `src/economy/system-model2`, or `src/economy/compare`.
+- Spansh compare remains UI-only and must not feed back into `buildSystemModel2`.
+- Same-body inversion hints are derived from current audit data and are not persisted.
+- Exact swapped economy matches get highest confidence.
+- Strong stale-data hints require a large swapped-match improvement and can use market-link-primary economy-count evidence.
+- The Order panel shows up/down hint icons after existing row icons, with hover reasons.
 
 Review focus:
 
-- Confirm imports point to the new module locations.
-- Confirm views are still rendering model output rather than reimplementing rules.
-- Confirm API/type files only reuse shared types and do not create runtime cycles.
+- Confirm inversion hints disappear after the current model/data no longer indicates inversion.
+- Confirm excluded or informational Spansh rows do not create hard inversion warnings.
+- Confirm hover text names the swap partner and explains exact or strong confidence.
+- Confirm no backend field stores inversion state.
 
-## 8. Review documentation and repo hygiene
+## 9. Review UI Icons And Row Signals
 
-Recommended files:
+Recommended file:
 
-- `docs/economy-model.md`
-- `docs/economy-model-guide.md`
-- `src/economy/README.md`
-- `.gitignore`
-- `package.json`
+- `src/views/SystemView2/BuildOrder.tsx`
 
-What changed:
+Important behavior:
 
-- New economy documentation explains the production calculation pipeline and plain-language model behavior.
-- Visual Studio workspace files were removed from source control.
-- `npm run test:economy` targets tracked economy tests under `src/economy`.
+- Primary port icon still appears on row 1.
+- Primary market-link icon appears for body orbital/surface primary sites.
+- Planned/building/demolished icons still appear after the site description.
+- Spansh inversion arrows appear after existing row icons.
 
 Review focus:
 
-- Confirm docs describe current behavior rather than aspirational behavior.
-- Confirm local/private fixture references are not required for PR validation.
-- Confirm ignored local tooling is not part of the package scripts.
+- Confirm icons fit the row height and do not overlap row text.
+- Confirm hover/title text is useful and not misleading.
+- Confirm cutoff rows and greyed-out rows still render legibly.
 
-## 9. Suggested review order
+## 10. Review Local Tests And Fixture Boundaries
 
-1. Skim `src/economy/README.md` to understand the new module boundaries.
-2. Review `system-model2.ts` for link graph and calculation ordering.
-3. Review `economy-model2.ts`, `economy-documented.ts`, and `economy-core.ts` for actual percentage changes.
-4. Review agriculture helpers and facility registry for rule-specific behavior.
-5. Review Spansh comparison helpers and SystemView UI changes.
-6. Review import rewiring and docs after the behavior is understood.
+Recommended locations:
 
-## 10. Suggested test plan for reviewers
+- `src/economy/*.test.ts`
+- `local/economy/tests`
+- `local/economy/fixtures`
 
-These checks only use tracked repo files:
+Important behavior:
+
+- Tracked tests under `src/economy` are normal repo tests.
+- Tests under `local/economy/tests` are developer-only and ignored by git/deployment.
+- Local HIP 52675 tests compare grouping stability, tier-point parity with the deployed formula, and primary-port buff behavior.
+- Local Spansh inversion tests cover exact swaps, strong stale-data swaps, and non-inversion stale mismatches.
+
+Review focus:
+
+- Confirm production code needed by the live app is under `src`, not `local`.
+- Confirm local-only fixtures are not required for deployment.
+- Confirm new model changes have either tracked tests or local regression coverage appropriate to the risk.
+
+## 11. Suggested Review Order
+
+1. Review `system-model2.ts` primary-port, tier-point, system-effect, and link-graph changes.
+2. Review `BuildOrder.tsx` grouping, mode mirroring, icon rendering, and saved-order preservation.
+3. Review Spansh inversion detection as UI-only derived state.
+4. Review SystemView and commander setting changes for buff/nerf behavior.
+5. Review economy rule modules only after the ordering/model invariants are clear.
+6. Review tests and docs last.
+
+## 12. Suggested Test Plan
+
+Tracked repo checks:
 
 ```powershell
-npm test -- --watchAll=false
-npm run test:economy -- --runInBand
+npm run test:economy
 npm run build
 git diff --check
 ```
 
+Local developer checks:
+
+```powershell
+npx jest --config local/jest.config.js --testPathPattern="hip52675-(tierpoints-live-compare|grouping-experiment)|primary-port-buff-nerf" --runInBand
+npx jest --config local/jest.config.js --testPathPattern=spansh-inversion-detect --runInBand
+```
+
 Expected notes:
 
-- `npm test` and `npm run test:economy` should pass the tracked economy regression suite.
-- `npm run build` should compile successfully.
-- The build may print the existing CRA/Node `fs.F_OK` deprecation warning from the toolchain.
+- `npm run build` may print the existing CRA/Node `fs.F_OK` deprecation warning.
 - On Windows, `git diff --check` may print LF-to-CRLF notices for touched files while still exiting successfully.
+- Full local Jest may include older local-only experiments; prefer focused local patterns unless intentionally auditing all local tests.
 
-## 11. High-value manual smoke checks
+## 13. High-Value Manual Smoke Checks
 
-If the reviewer wants to run the app locally:
-
-- Open a system with completed colony sites and verify the economy table still renders percentages and audit rows.
-- Toggle include-incomplete planning mode and confirm planned/building sites affect economy output only in that mode.
-- Toggle Terraformable Agri Bonuses on a terraformable body and confirm agriculture audit rows/formulas change, then toggle it back off to return to conservative live-game estimates.
-- Force a Spansh comparison refresh and confirm loading state clears on success or failure.
-- Inspect Market Links for a body with multiple ports, hubs, or installations and confirm strong/weak sources look plausible.
-- Check a neutron-star system with tourism output and confirm the neutron-star tourism buff appears independently from black-hole logic.
+- Open `HIP 52675` and confirm tier points match the live reference: `Tier 2 = 0`, `Tier 3 = +12`.
+- Open Order for Calculations in completed-only mode and confirm only completed sites are above the cut line.
+- Switch to Use all Sites and confirm building sites appear before planned sites, with planned sites grouped last.
+- Reorder same-body market-link candidates, save, reload, and confirm the inferred primary market link follows the saved order.
+- Run whole-system Spansh compare and confirm possible inversion arrows show only as derived hints.
+- Hover an inversion arrow and confirm the reason names the partner and confidence.
+- Confirm System Stats no longer shows the old experimental buff/nerf checkbox.
+- In commander settings, confirm the buff/nerf checkbox reads as a developer/testing override.
