@@ -12,6 +12,8 @@ This guide is for reviewing the current RavenColonialWeb economy/SystemView bran
 - Spansh compare remains UI-only, with same-body market inversion hints and an Auto re-order markets action for those hints only.
 - System development buff/nerf experimental UI was removed from the main System Stats panel; the commander setting remains as a developer/testing override.
 - The About page now includes an in-app Economy Guide that mirrors the user-facing economy guide content and uses site-native styling.
+- Site detail and Order/Audit-adjacent panels received layout fixes for internal scrolling, bottom-banner clearance, and avoiding unnecessary horizontal scrollbars.
+- Feedback/report flows were fixed so economy/audit report links open an interactive feedback modal over existing panels, and pasted/dropped/selected images are included in submissions.
 
 ## 1. Model Boundaries
 
@@ -237,9 +239,11 @@ Review focus:
 Recommended files:
 
 - `src/views/SystemView2/BuildOrder.tsx`
+- `src/views/SystemView2/AuditTestWholeSystem.tsx`
 - `src/views/About.tsx`
 - `src/views/AboutEconomyGuide.tsx`
 - `src/views/SystemView2/ViewSite.tsx`
+- `src/views/SystemView2/SystemView2.tsx`
 - `src/components/ShareFeedback.tsx`
 - `src/views/SystemView2/EconomyTable2.tsx`
 
@@ -247,7 +251,10 @@ Important behavior:
 
 - Primary port, primary market-link, planned/building/demolished, and inversion icons appear inline after site text.
 - Site details panels scroll internally below the top detail section and should not run behind the bottom site banner.
+- Large site detail/economy panels should keep their header/details visible while long economy/link/effect sections scroll within the available viewport.
 - Feedback supports pasted/dropped/selected image attachments as base64 data URLs.
+- Feedback submission sends those image data URLs with the rest of the feedback payload.
+- Feedback/report links from economy tables and audit disclaimers should open the shared feedback modal without requiring the audit panel to close first.
 - The Audit button near economy ratios is styled as a small clickable button.
 - About navigation includes an `Economy Guide` topic.
 - The in-app Economy Guide uses the same content flow as `docs/economy-model-guide.md`: big-picture flow, term tables, economy helpers, calculation inclusion, Agriculture, tier points, Spansh compare, and quick answers.
@@ -258,6 +265,9 @@ Review focus:
 - Confirm icons fit row height and do not overlap text.
 - Confirm scrollbars appear only where useful, with no horizontal scrollbar in normal panel layouts.
 - Confirm feedback modal interaction does not freeze the page or close parent panels unexpectedly.
+- Confirm feedback can be opened from the audit compare disclaimer and from economy-table report links, typed into, cancelled, and submitted.
+- Confirm pasted/dropped/selected image attachments render in the feedback modal and remain part of the submission payload.
+- Confirm site detail panels with long Economy Ratios, Market Links, and System Effects content scroll inside the panel rather than behind the bottom site banner.
 - Confirm the Economy Guide is readable in light and dark themes; the flow diagram accent colors should not be eye-searing in blue/green light themes.
 - Confirm JSX inline text around bold/code/link elements renders with spaces, especially phrases like `2.25 in the data`, `Auto re-order markets applies`, and `Terraformable Agri Bonuses button`.
 
@@ -294,10 +304,11 @@ Review focus:
 1. Review `system-model2.ts` primary-port, forced-exclusion, tier-point, system-effect, and link-graph behavior.
 2. Review `BuildOrder.tsx` and `build-order-sort.ts` grouping, cut lines, mode mirroring, icons, and primary-port picker.
 3. Review Spansh compare/inversion code as UI-only derived state.
-4. Review SystemView and commander setting changes for buff/nerf behavior.
-5. Review agriculture and facility modules after the model invariants are clear.
-6. Review docs and repo hygiene last.
-7. Review the in-app About Economy Guide after docs to confirm the user-facing wording and visual treatment match.
+4. Review panel/modal UI fixes: site detail scrolling, feedback modal interaction, image attachments, audit disclaimer report links, and horizontal scrollbar regressions.
+5. Review SystemView and commander setting changes for buff/nerf behavior.
+6. Review agriculture and facility modules after the model invariants are clear.
+7. Review docs and repo hygiene last.
+8. Review the in-app About Economy Guide after docs to confirm the user-facing wording and visual treatment match.
 
 ## 13. Suggested Test Plan
 
@@ -327,4 +338,6 @@ Expected notes:
 - Confirm System Stats no longer shows the old experimental buff/nerf checkbox.
 - In commander settings, confirm the buff/nerf checkbox reads as a developer/testing override.
 - Open a site detail panel with many economy rows and confirm the body of the panel scrolls without overlapping the bottom banner.
+- Open the audit compare panel, click the report-errors link, and confirm the feedback modal opens over the audit panel and remains interactive.
+- Paste or drop an image into feedback and confirm it previews before submission/cancel.
 - Open `/#about=economy` and confirm the Economy Guide button/page renders, the flow diagram is readable in the active theme, and user-facing primary-port wording does not expose `system.sites[0]`.
