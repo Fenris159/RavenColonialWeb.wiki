@@ -11,6 +11,7 @@ This guide is for reviewing the current RavenColonialWeb economy/SystemView bran
 - Bad imported rows are forced below a `BROKEN BELOW` line and excluded from calculations.
 - Spansh compare remains UI-only, with same-body market inversion hints and an Auto re-order markets action for those hints only.
 - System development buff/nerf experimental UI was removed from the main System Stats panel; the commander setting remains as a developer/testing override.
+- The About page now includes an in-app Economy Guide that mirrors the user-facing economy guide content and uses site-native styling.
 
 ## 1. Model Boundaries
 
@@ -49,6 +50,7 @@ Important behavior:
 - Saving a changed primary port moves the selected eligible port to `system.sites[0]`.
 - `SystemCard` strips runtime-only `primaryPortId` before save.
 - Body market-link primaries are computed from eligible calculated sites on each body, not from a new persisted field.
+- User-facing docs and Order panel copy describe primary-port changes as correction of the first port the game had the user build, not as normal customization.
 
 Review focus:
 
@@ -71,13 +73,16 @@ Important behavior:
 - Completed-only mode includes complete sites only.
 - Use all Sites includes non-demolished sites up to `idxCalcLimit`.
 - Unknown body, unknown/null build type, and positive single-digit `marketId` values (`1` through `9`) are excluded regardless of status.
+- Placeholder `marketId: 0` is not a forced exclusion by itself.
 - Excluded rows are displayed below `BROKEN BELOW` so users can identify bad import data.
+- Valid planned/building rows must remain below `CUT LINE` but above `BROKEN BELOW` in completed-only mode.
 
 Review focus:
 
 - Confirm excluded rows do not enter `calcIds`.
 - Confirm excluded rows remain below the cut line on initial page load, not only after toggling modes.
 - Confirm excluded complete sites do not affect tier points, economies, links, system effects, or unlocks.
+- Confirm valid planned asteroid starports with placeholder `marketId: 0` do not appear below `BROKEN BELOW`.
 
 ## 4. Order For Calculations UI
 
@@ -95,6 +100,8 @@ Important behavior:
 - Use all Sites places non-planned sites first, then planned sites, while preserving body grouping inside each section.
 - Group by body preserves the active cut line.
 - A primary-port picker appears over the panel and is populated by eligible orbital ports with landing pads, including orbital outposts.
+- The primary-port picker copy presents the action as correcting Raven Colonial's first-port record.
+- Selecting a new primary port immediately regroups the preview before `Okay` is pressed.
 
 Review focus:
 
@@ -103,6 +110,7 @@ Review focus:
 - Confirm `Okay` rebuilds using the panel-selected mode and order.
 - Confirm the primary-port picker does not close the parent panel when interacted with.
 - Confirm the table has no unnecessary horizontal scrollbar.
+- Confirm the primary-port body group moves immediately after a picker selection, before final save.
 
 ## 5. Tier Point Tax Calculation
 
@@ -229,6 +237,8 @@ Review focus:
 Recommended files:
 
 - `src/views/SystemView2/BuildOrder.tsx`
+- `src/views/About.tsx`
+- `src/views/AboutEconomyGuide.tsx`
 - `src/views/SystemView2/ViewSite.tsx`
 - `src/components/ShareFeedback.tsx`
 - `src/views/SystemView2/EconomyTable2.tsx`
@@ -239,12 +249,17 @@ Important behavior:
 - Site details panels scroll internally below the top detail section and should not run behind the bottom site banner.
 - Feedback supports pasted/dropped/selected image attachments as base64 data URLs.
 - The Audit button near economy ratios is styled as a small clickable button.
+- About navigation includes an `Economy Guide` topic.
+- The in-app Economy Guide uses the same content flow as `docs/economy-model-guide.md`: big-picture flow, term tables, economy helpers, calculation inclusion, Agriculture, tier points, Spansh compare, and quick answers.
+- The Economy Guide avoids backend schema wording in user-facing text. The system primary port is described as the first port the game has the user build.
 
 Review focus:
 
 - Confirm icons fit row height and do not overlap text.
 - Confirm scrollbars appear only where useful, with no horizontal scrollbar in normal panel layouts.
 - Confirm feedback modal interaction does not freeze the page or close parent panels unexpectedly.
+- Confirm the Economy Guide is readable in light and dark themes; the flow diagram accent colors should not be eye-searing in blue/green light themes.
+- Confirm JSX inline text around bold/code/link elements renders with spaces, especially phrases like `2.25 in the data`, `Auto re-order markets applies`, and `Terraformable Agri Bonuses button`.
 
 ## 11. Repo Hygiene And Docs
 
@@ -256,13 +271,15 @@ Recommended files:
 - `docs/economy-model.md`
 - `docs/economy-model-guide.md`
 - `src/economy/README.md`
+- `src/views/AboutEconomyGuide.tsx`
 
 Important behavior:
 
 - The repo remains Yarn-only; `package-lock.json` should not be tracked.
 - `.vscode/` should not be tracked.
 - Generated docs artifacts (`.pdf`, `.print.html`) belong outside tracked live folders.
-- Runtime docs in `docs/` should describe current code, not old hypotheses.
+- Runtime docs in `docs/` should describe current behavior, not old hypotheses or branch-development history.
+- The user-facing economy guide should avoid backend storage terms unless they are necessary for reviewers/developers.
 - Local-only tests and diagnostics belong under `local/` and are not part of deployment.
 
 Review focus:
@@ -270,6 +287,7 @@ Review focus:
 - Confirm `package.json` and `yarn.lock` match intentional dependency changes only.
 - Confirm no local-only files or generated artifacts are staged in tracked folders.
 - Confirm docs do not claim disabled AG budget rules, draggable ordering, or `npm run test:economy` as live behavior.
+- Confirm `docs/economy-model-guide.md` and the in-app About Economy Guide remain aligned at the behavior level.
 
 ## 12. Suggested Review Order
 
@@ -279,6 +297,7 @@ Review focus:
 4. Review SystemView and commander setting changes for buff/nerf behavior.
 5. Review agriculture and facility modules after the model invariants are clear.
 6. Review docs and repo hygiene last.
+7. Review the in-app About Economy Guide after docs to confirm the user-facing wording and visual treatment match.
 
 ## 13. Suggested Test Plan
 
@@ -308,3 +327,4 @@ Expected notes:
 - Confirm System Stats no longer shows the old experimental buff/nerf checkbox.
 - In commander settings, confirm the buff/nerf checkbox reads as a developer/testing override.
 - Open a site detail panel with many economy rows and confirm the body of the panel scrolls without overlapping the bottom banner.
+- Open `/#about=economy` and confirm the Economy Guide button/page renders, the flow diagram is readable in the active theme, and user-facing primary-port wording does not expose `system.sites[0]`.
