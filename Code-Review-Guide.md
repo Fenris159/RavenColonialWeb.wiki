@@ -70,7 +70,7 @@ Important behavior:
 
 - Completed-only mode includes complete sites only.
 - Use all Sites includes non-demolished sites up to `idxCalcLimit`.
-- Unknown body, unknown/null build type, and single-digit non-negative `marketId` are excluded regardless of status.
+- Unknown body, unknown/null build type, and positive single-digit `marketId` values (`1` through `9`) are excluded regardless of status.
 - Excluded rows are displayed below `BROKEN BELOW` so users can identify bad import data.
 
 Review focus:
