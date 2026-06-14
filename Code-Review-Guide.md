@@ -11,7 +11,6 @@ This guide is for reviewing the current RavenColonialWeb economy/SystemView bran
 - Bad imported rows are forced below a `BROKEN BELOW` line and excluded from calculations.
 - Spansh compare remains UI-only, with same-body market inversion hints and an Auto re-order markets action for those hints only.
 - System development buff/nerf experimental UI was removed from the main System Stats panel; the commander setting remains as a developer/testing override.
-- Economy docs were rewritten and generated/non-runtime artifacts were moved out of tracked live folders.
 
 ## 1. Model Boundaries
 
